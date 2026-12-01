@@ -1,0 +1,22 @@
+[package]
+name = "aoc-2026"
+version = "0.0.0"
+authors = ["ThiFerNe <thimo.f.neumann@gmail.com>"]
+edition = "2024"
+description = "My hand-crafted solutions to the Advent of Code 2026"
+readme = "README.md"
+repository = "https://github.com/ThiFerNe/aoc-2026"
+license = "MIT"
+publish = false
+
+[features]
+default = ["part1", "part2", "internal_timings"]
+part1 = []
+part2 = []
+internal_timings = []
+benchmark = []
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
