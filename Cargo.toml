@@ -9,6 +9,10 @@ repository = "https://github.com/ThiFerNe/aoc-2026"
 license = "MIT"
 publish = false
 
+[[bin]]
+name = "day01"
+path = "src/day01.rs"
+
 [features]
 default = ["part1", "part2", "internal_timings"]
 part1 = []
@@ -17,6 +21,7 @@ internal_timings = []
 benchmark = []
 
 [dependencies]
+thiserror = "2"
 
 [profile.release]
 opt-level = 3
