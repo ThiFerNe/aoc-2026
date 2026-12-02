@@ -32,7 +32,7 @@ When giving `benchmark` as feature an internal benchmark is being done.
 Before developing "Advent Of Code 2026" you need:
 
 - Rust Toolchain, see <https://rust-lang.org/tools/install/> (currently using `1.100.1`)
-- cargo deny, see <https://crates.io/crates/cargo-deny> (currently `0.18.8`)
+- cargo deny, see <https://crates.io/crates/cargo-deny> (currently `0.20.2`)
     - with `cargo install --locked --force cargo-deny@0.20.2`
 - (optional) hyperfine, see <https://crates.io/crates/hyperfine> (currently using `2.0.0`)
     - with `cargo install --locked --force hyperfine@2.0.0`
