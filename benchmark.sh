@@ -17,7 +17,7 @@ read -r type
 case "${type}" in
   "1")
     cargo build --release --bin "day${day}" --no-default-features --features "part${part}"
-    hyperfine --warmup 10 --time-unit microsecond --shell none "target/release/day${day}"
+    hyperfine --warmup 10 --metrics time_wall_clock:ns --shell none "target/release/day${day}"
     ;;
   "2")
     cargo run --release --bin "day${day}" --no-default-features --features "benchmark,part${part}"
