@@ -1,6 +1,7 @@
 use std::str::FromStr;
 
 fn main() {
+    // Refactored in 25 minutes 39,19 seconds
     aoc_2026::aoc!(INPUT, part1, part2);
 }
 
@@ -10,106 +11,99 @@ const INPUT: &str = include_str!("../input/input.day03");
 fn part1(input: &str) -> u64 {
     // Took 1 hour 17 minutes 1,79 seconds
     let map: TreeMap = input.parse().expect("Should parse fine");
-    map.count_squares()
+    map.count_all_squares(RotationPredicate::NotRotated)
 }
 
 #[cfg(feature = "part2")]
 fn part2(input: &str) -> u64 {
     // Took 33 minutes 43,49 seconds
     let map: TreeMap = input.parse().expect("Should parse fine");
-    map.count_squares() + map.count_rotated_squares()
+    map.count_all_squares(RotationPredicate::Any)
 }
 
 #[derive(Clone, Eq, PartialEq, Hash, Debug)]
 struct TreeMap {
     map: Box<[Box<[Position]>]>,
     with_at_least_one_column_indices: Box<[usize]>,
-    with_at_least_two_column_indices: Box<[usize]>,
     with_at_least_one_row_indices: Box<[usize]>,
-    with_at_least_two_row_indices: Box<[usize]>,
 }
 
 impl TreeMap {
     fn new(map: Box<[Box<[Position]>]>) -> Self {
-        let with_at_least_n_column_indices = |n: usize| -> Box<[usize]> {
-            (0..map[0].len())
-                .map(|x| {
-                    (0..map.len())
-                        .filter(|y| map[*y][x] == Position::Tree)
-                        .count()
-                })
-                .enumerate()
-                .filter(|(_, count)| *count >= n)
-                .map(|(index, _)| index)
-                .collect()
-        };
+        let with_at_least_one_column_indices = (0..map[0].len())
+            .map(|x| {
+                (0..map.len())
+                    .filter(|y| map[*y][x] == Position::Tree)
+                    .count()
+            })
+            .enumerate()
+            .filter(|(_, count)| *count >= 1)
+            .map(|(index, _)| index)
+            .collect();
 
-        let with_at_least_one_column_indices = with_at_least_n_column_indices(1);
-        let with_at_least_two_column_indices = with_at_least_n_column_indices(2);
-
-        let with_at_least_n_row_indices = |n: usize| -> Box<[usize]> {
-            map.iter()
-                .map(|row| row.iter().filter(|p| **p == Position::Tree).count())
-                .enumerate()
-                .filter(|(_, count)| *count >= n)
-                .map(|(index, _)| index)
-                .collect()
-        };
-
-        let with_at_least_one_row_indices = with_at_least_n_row_indices(1);
-        let with_at_least_two_row_indices = with_at_least_n_row_indices(2);
+        let with_at_least_one_row_indices = map
+            .iter()
+            .map(|row| row.iter().filter(|p| **p == Position::Tree).count())
+            .enumerate()
+            .filter(|(_, count)| *count >= 1)
+            .map(|(index, _)| index)
+            .collect();
 
         Self {
             map,
             with_at_least_one_column_indices,
-            with_at_least_two_column_indices,
             with_at_least_one_row_indices,
-            with_at_least_two_row_indices,
         }
     }
 
-    fn iter_trees_with_2_per_column_and_row(&self) -> impl Iterator<Item = (X, Y)> {
-        self.with_at_least_two_row_indices
-            .iter()
-            .flat_map(move |y| {
-                self.with_at_least_two_column_indices
-                    .iter()
-                    .filter(move |x| self.map[*y][**x] == Position::Tree)
-                    .map(move |x| (*x, *y))
-            })
-    }
-
-    fn next_rightward_trees_with_2_per_column(&self, x: X, y: Y) -> impl Iterator<Item = X> {
-        self.with_at_least_two_column_indices
-            .iter()
-            .filter(move |x_| **x_ > x)
-            .filter(move |x| self.map[y][**x] == Position::Tree)
-            .copied()
-    }
-
-    fn next_downward_trees(&self, y: Y, x1: X, x2: X) -> impl Iterator<Item = Y> {
-        self.with_at_least_two_row_indices
-            .iter()
-            .filter(move |y_| **y_ > y)
-            .filter(move |y| {
-                self.map[**y][x1] == Position::Tree && self.map[**y][x2] == Position::Tree
-            })
-            .copied()
-    }
-
-    fn count_squares(&self) -> u64 {
-        self.iter_trees_with_2_per_column_and_row()
+    fn count_all_squares(&self, rotation_predicate: RotationPredicate) -> u64 {
+        self.iter_trees()
             .flat_map(|(x1, y1)| {
-                self.next_rightward_trees_with_2_per_column(x1, y1)
-                    .flat_map(move |x2| {
-                        self.next_downward_trees(y1, x1, x2)
-                            .filter(move |y2| x2 - x1 == y2 - y1)
+                self.next_right_bottom_tree(x1, y1)
+                    .filter(move |(x2, _)| *x2 > x1)
+                    .filter(move |(x2, y2)| {
+                        let diff_x = x1.abs_diff(*x2);
+                        let diff_y = y1.abs_diff(*y2);
+
+                        if rotation_predicate == RotationPredicate::NotRotated
+                            && diff_x != 0
+                            && diff_y != 0
+                        {
+                            return false;
+                        }
+
+                        let Some(x3) = x2.checked_sub(diff_y) else {
+                            return false;
+                        };
+                        let y3 = y2 + diff_x;
+
+                        if self
+                            .map
+                            .get(y3)
+                            .and_then(|row| row.get(x3))
+                            .filter(|&p| *p == Position::Tree)
+                            .is_none()
+                        {
+                            return false;
+                        }
+
+                        let Some(x4) = x3.checked_sub(diff_x) else {
+                            return false;
+                        };
+                        let Some(y4) = y3.checked_sub(diff_y) else {
+                            return false;
+                        };
+
+                        self.map
+                            .get(y4)
+                            .and_then(|row| row.get(x4))
+                            .filter(|&p| *p == Position::Tree)
+                            .is_some()
                     })
             })
             .count() as u64
     }
 
-    #[cfg(feature = "part2")]
     fn iter_trees(&self) -> impl Iterator<Item = (X, Y)> {
         self.with_at_least_one_row_indices
             .iter()
@@ -121,54 +115,18 @@ impl TreeMap {
             })
     }
 
-    #[cfg(feature = "part2")]
-    fn next_left_bottom_tree(&self, x1: X, y1: Y) -> impl Iterator<Item = (X, Y)> {
+    fn next_right_bottom_tree(&self, x1: X, y1: Y) -> impl Iterator<Item = (X, Y)> {
         self.with_at_least_one_row_indices
             .iter()
-            .filter(move |y| **y > y1)
+            .filter(move |y| **y >= y1)
             .flat_map(move |y| {
                 self.with_at_least_one_column_indices
                     .iter()
-                    .filter(move |x| **x < x1)
+                    .filter(move |x| **x >= x1)
+                    .filter(move |x| !(**x == x1 && *y == y1))
                     .filter(move |x| self.map[*y][**x] == Position::Tree)
                     .map(move |x| (*x, *y))
             })
-    }
-
-    #[cfg(feature = "part2")]
-    fn count_rotated_squares(&self) -> u64 {
-        self.iter_trees()
-            .flat_map(|(x1, y1)| {
-                self.next_left_bottom_tree(x1, y1).filter(move |(x2, y2)| {
-                    let diff_x = x1.abs_diff(*x2);
-                    let diff_y = y1.abs_diff(*y2);
-
-                    let x3 = x2 + diff_y;
-                    let y3 = y2 + diff_x;
-
-                    if self
-                        .map
-                        .get(y3)
-                        .and_then(|row| row.get(x3))
-                        .filter(|&p| *p == Position::Tree)
-                        .is_none()
-                    {
-                        return false;
-                    }
-
-                    let x4 = x3 + diff_x;
-                    let Some(y4) = y3.checked_sub(diff_y) else {
-                        return false;
-                    };
-
-                    self.map
-                        .get(y4)
-                        .and_then(|row| row.get(x4))
-                        .filter(|&p| *p == Position::Tree)
-                        .is_some()
-                })
-            })
-            .count() as u64
     }
 }
 
@@ -213,6 +171,13 @@ impl TryFrom<char> for Position {
             _ => Err(ParsePositionError::UnknownChar(value)),
         }
     }
+}
+
+#[derive(Copy, Clone, Eq, PartialEq, Hash, Debug)]
+enum RotationPredicate {
+    NotRotated,
+    #[cfg(feature = "part2")]
+    Any,
 }
 
 #[derive(thiserror::Error, Debug)]
