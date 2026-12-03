@@ -1,48 +1,69 @@
 use std::str::FromStr;
 
 fn main() {
-    aoc_2026::aoc!(INPUT, part1);
+    aoc_2026::aoc!(INPUT, part1, part2);
 }
 
 const INPUT: &str = include_str!("../input/input.day03");
 
+#[cfg(feature = "part1")]
 fn part1(input: &str) -> u64 {
     // Took 1 hour 17 minutes 1,79 seconds
     let map: TreeMap = input.parse().expect("Should parse fine");
     map.count_squares()
 }
 
+#[cfg(feature = "part2")]
+fn part2(input: &str) -> u64 {
+    // Took 33 minutes 43,49 seconds
+    let map: TreeMap = input.parse().expect("Should parse fine");
+    map.count_squares() + map.count_rotated_squares()
+}
+
 #[derive(Clone, Eq, PartialEq, Hash, Debug)]
 struct TreeMap {
     map: Box<[Box<[Position]>]>,
+    with_at_least_one_column_indices: Box<[usize]>,
     with_at_least_two_column_indices: Box<[usize]>,
+    with_at_least_one_row_indices: Box<[usize]>,
     with_at_least_two_row_indices: Box<[usize]>,
 }
 
 impl TreeMap {
     fn new(map: Box<[Box<[Position]>]>) -> Self {
-        let with_at_least_two_column_indices = (0..map[0].len())
-            .map(|x| {
-                (0..map.len())
-                    .filter(|y| map[*y][x] == Position::Tree)
-                    .count()
-            })
-            .enumerate()
-            .filter(|(_, count)| *count >= 2)
-            .map(|(index, _)| index)
-            .collect();
+        let with_at_least_n_column_indices = |n: usize| -> Box<[usize]> {
+            (0..map[0].len())
+                .map(|x| {
+                    (0..map.len())
+                        .filter(|y| map[*y][x] == Position::Tree)
+                        .count()
+                })
+                .enumerate()
+                .filter(|(_, count)| *count >= n)
+                .map(|(index, _)| index)
+                .collect()
+        };
 
-        let with_at_least_two_row_indices = map
-            .iter()
-            .map(|row| row.iter().filter(|p| **p == Position::Tree).count())
-            .enumerate()
-            .filter(|(_, count)| *count >= 2)
-            .map(|(index, _)| index)
-            .collect();
+        let with_at_least_one_column_indices = with_at_least_n_column_indices(1);
+        let with_at_least_two_column_indices = with_at_least_n_column_indices(2);
+
+        let with_at_least_n_row_indices = |n: usize| -> Box<[usize]> {
+            map.iter()
+                .map(|row| row.iter().filter(|p| **p == Position::Tree).count())
+                .enumerate()
+                .filter(|(_, count)| *count >= n)
+                .map(|(index, _)| index)
+                .collect()
+        };
+
+        let with_at_least_one_row_indices = with_at_least_n_row_indices(1);
+        let with_at_least_two_row_indices = with_at_least_n_row_indices(2);
 
         Self {
             map,
+            with_at_least_one_column_indices,
             with_at_least_two_column_indices,
+            with_at_least_one_row_indices,
             with_at_least_two_row_indices,
         }
     }
@@ -84,6 +105,68 @@ impl TreeMap {
                         self.next_downward_trees(y1, x1, x2)
                             .filter(move |y2| x2 - x1 == y2 - y1)
                     })
+            })
+            .count() as u64
+    }
+
+    #[cfg(feature = "part2")]
+    fn iter_trees(&self) -> impl Iterator<Item = (X, Y)> {
+        self.with_at_least_one_row_indices
+            .iter()
+            .flat_map(move |y| {
+                self.with_at_least_one_column_indices
+                    .iter()
+                    .filter(move |x| self.map[*y][**x] == Position::Tree)
+                    .map(move |x| (*x, *y))
+            })
+    }
+
+    #[cfg(feature = "part2")]
+    fn next_left_bottom_tree(&self, x1: X, y1: Y) -> impl Iterator<Item = (X, Y)> {
+        self.with_at_least_one_row_indices
+            .iter()
+            .filter(move |y| **y > y1)
+            .flat_map(move |y| {
+                self.with_at_least_one_column_indices
+                    .iter()
+                    .filter(move |x| **x < x1)
+                    .filter(move |x| self.map[*y][**x] == Position::Tree)
+                    .map(move |x| (*x, *y))
+            })
+    }
+
+    #[cfg(feature = "part2")]
+    fn count_rotated_squares(&self) -> u64 {
+        self.iter_trees()
+            .flat_map(|(x1, y1)| {
+                self.next_left_bottom_tree(x1, y1).filter(move |(x2, y2)| {
+                    let diff_x = x1.abs_diff(*x2);
+                    let diff_y = y1.abs_diff(*y2);
+
+                    let x3 = x2 + diff_y;
+                    let y3 = y2 + diff_x;
+
+                    if self
+                        .map
+                        .get(y3)
+                        .and_then(|row| row.get(x3))
+                        .filter(|&p| *p == Position::Tree)
+                        .is_none()
+                    {
+                        return false;
+                    }
+
+                    let x4 = x3 + diff_x;
+                    let Some(y4) = y3.checked_sub(diff_y) else {
+                        return false;
+                    };
+
+                    self.map
+                        .get(y4)
+                        .and_then(|row| row.get(x4))
+                        .filter(|&p| *p == Position::Tree)
+                        .is_some()
+                })
             })
             .count() as u64
     }
@@ -142,42 +225,42 @@ pub enum ParsePositionError {
 mod tests {
     use super::*;
 
-    const EXAMPLE_1A: &str = "#...#
+    const EXAMPLE_A1A: &str = "#...#
 .....
 .....
 .....
 #...#";
 
-    const EXAMPLE_1B: &str = ".#..#
+    const EXAMPLE_A1B: &str = ".#..#
 .....
 .....
 .#..#
 .....";
 
-    const EXAMPLE_1C: &str = ".....
+    const EXAMPLE_A1C: &str = ".....
 .....
 .##..
 .##..
 .....";
 
-    const EXAMPLE_1D: &str = "#.###
+    const EXAMPLE_A1D: &str = "#.###
 .##.#
 ##.##
 .#.#.
 .##.#";
 
-    const EXAMPLE_2A: &str = "#..#
+    const EXAMPLE_A2A: &str = "#..#
 .##.
 .##.
 #..#";
 
-    const EXAMPLE_2B: &str = "#...#
+    const EXAMPLE_A2B: &str = "#...#
 .....
 ..#.#
 .....
 #.#.#";
 
-    const EXAMPLE_2C: &str = "#...#..
+    const EXAMPLE_A2C: &str = "#...#..
 .......
 ..#...#
 .......
@@ -185,38 +268,111 @@ mod tests {
 .......
 ..#...#";
 
-    const EXAMPLE_2D: &str = ".##..
+    const EXAMPLE_A2D: &str = ".##..
 .##.#
 .....
 #.##.
 ..##.";
 
-    const EXAMPLE_5A: &str = "#.#.#
+    const EXAMPLE_A5A: &str = "#.#.#
 .....
 #.#.#
 .....
 #.#.#";
 
-    const EXAMPLE_30A: &str = "#####
+    const EXAMPLE_A30A: &str = "#####
 #####
 #####
 #####
 #####";
 
     #[rstest::rstest]
-    #[case(EXAMPLE_1A, 1)]
-    #[case(EXAMPLE_1B, 1)]
-    #[case(EXAMPLE_1C, 1)]
-    #[case(EXAMPLE_1D, 1)]
-    #[case(EXAMPLE_2A, 2)]
-    #[case(EXAMPLE_2B, 2)]
-    #[case(EXAMPLE_2C, 2)]
-    #[case(EXAMPLE_2D, 2)]
-    #[case(EXAMPLE_5A, 5)]
-    #[case(EXAMPLE_30A, 30)]
+    #[case(EXAMPLE_A1A, 1)]
+    #[case(EXAMPLE_A1B, 1)]
+    #[case(EXAMPLE_A1C, 1)]
+    #[case(EXAMPLE_A1D, 1)]
+    #[case(EXAMPLE_A2A, 2)]
+    #[case(EXAMPLE_A2B, 2)]
+    #[case(EXAMPLE_A2C, 2)]
+    #[case(EXAMPLE_A2D, 2)]
+    #[case(EXAMPLE_A5A, 5)]
+    #[case(EXAMPLE_A30A, 30)]
     fn test_part1(#[case] input: &'static str, #[case] expected_output: u64) {
         // Act
         let output = part1(input);
+
+        // Assert
+        assert_eq!(output, expected_output);
+    }
+
+    const EXAMPLE_B1A: &str = "#...#
+.....
+.....
+.....
+#...#";
+
+    const EXAMPLE_B1B: &str = ".#...
+....#
+.....
+#....
+...#.";
+
+    const EXAMPLE_B1C: &str = "..#..
+.....
+#...#
+.....
+..#..";
+
+    const EXAMPLE_B1D: &str = "....#..
+.......
+#......
+.......
+......#
+.......
+..#....";
+
+    const EXAMPLE_B5A: &str = "#.###
+.##.#
+##.##
+.#.#.
+.##.#";
+
+    const EXAMPLE_B6A: &str = "#..#..#
+.......
+.......
+#..#..#
+.......
+.......
+#..#..#";
+
+    const EXAMPLE_B6B: &str = "..#....
+....#..
+.#....#
+...#...
+#....#.
+..#....
+....#..";
+
+    const EXAMPLE_B196A: &str = "#######
+#######
+#######
+#######
+#######
+#######
+#######";
+
+    #[rstest::rstest]
+    #[case(EXAMPLE_B1A, 1)]
+    #[case(EXAMPLE_B1B, 1)]
+    #[case(EXAMPLE_B1C, 1)]
+    #[case(EXAMPLE_B1D, 1)]
+    #[case(EXAMPLE_B5A, 5)]
+    #[case(EXAMPLE_B6A, 6)]
+    #[case(EXAMPLE_B6B, 6)]
+    #[case(EXAMPLE_B196A, 196)]
+    fn test_part2(#[case] input: &'static str, #[case] expected_output: u64) {
+        // Act
+        let output = part2(input);
 
         // Assert
         assert_eq!(output, expected_output);
