@@ -1,13 +1,22 @@
 use std::str::FromStr;
 
 fn main() {
-    aoc_2026::aoc!(INPUT, part1);
+    aoc_2026::aoc!(INPUT, part1, part2);
 }
 
 const INPUT: &str = include_str!("../input/input.day04");
 
+#[cfg(feature = "part1")]
 fn part1(input: &str) -> u64 {
     // Took 1 hour 3 minutes 49,25 seconds
+    let list: BarcodeList = input.parse().expect("Should parse");
+    list.number_of_required_reproduction_instructions()
+}
+
+#[cfg(feature = "part2")]
+fn part2(input: &str) -> u64 {
+    // Took 2 minutes 15,06 seconds
+    let input = input.chars().filter(|c| *c != '\n').collect::<String>();
     let list: BarcodeList = input.parse().expect("Should parse");
     list.number_of_required_reproduction_instructions()
 }
@@ -155,11 +164,36 @@ mod tests {
     #[case("??bg?v??", 4)]
     #[case("??b?????", 1)]
     #[case("???", 1)]
-    fn test_part1_single(#[case] input: &str, #[case] expected_output: u64) {
+    fn test_part1(#[case] input: &str, #[case] expected_output: u64) {
         // Act
         let output = part1(input);
 
         // Assert
         assert_eq!(expected_output, output);
+    }
+
+    #[test]
+    fn test_part2() {
+        // Arrange
+        let input = "rro??
+?g
+?g???
+??r?????
+??g?
+??
+yy?v?o
+???v
+b?g??
+?y??v?or
+????r?o
+??
+?????
+?r??v?r";
+
+        // Act
+        let output = part2(input);
+
+        // Assert
+        assert_eq!(output, 16);
     }
 }
