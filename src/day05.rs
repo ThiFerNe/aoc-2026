@@ -1,16 +1,24 @@
-use itertools::Itertools;
+#[cfg(feature = "part1")]
 use std::cmp::Ordering;
+#[cfg(feature = "part1")]
 use std::collections::HashMap;
+#[cfg(feature = "part2")]
+use std::collections::VecDeque;
+#[cfg(feature = "part1")]
 use std::iter::once;
 use std::num::ParseIntError;
 use std::str::FromStr;
 
+#[cfg(feature = "part1")]
+use itertools::Itertools;
+
 fn main() {
-    aoc_2026::aoc!(INPUT, part1);
+    aoc_2026::aoc!(INPUT, part1, part2);
 }
 
 const INPUT: &str = include_str!("../input/input.day05");
 
+#[cfg(feature = "part1")]
 fn part1(input: &str) -> u64 {
     // Took 52 minutes 15,17 seconds
     let buttons = AvailableButtons::from_str(input).unwrap();
@@ -45,11 +53,44 @@ fn part1(input: &str) -> u64 {
     possible_ways.keys().sum::<u64>()
 }
 
+#[cfg(feature = "part2")]
+fn part2(input: &str) -> u64 {
+    // Took 44 minutes 20,29 seconds
+    // Three different attempts with each: 21 minutes 2,15 seconds + 17 minutes 14,53 seconds + 6 minutes 3,61 seconds
+
+    let buttons = AvailableButtons::from_str(input).unwrap();
+
+    let mut reachable_numbers = Vec::new();
+    let mut unchecked_numbers = VecDeque::from(vec![0]);
+
+    while let Some(unchecked_number) = unchecked_numbers.pop_front() {
+        let microwave = FancyMicrowave::with(unchecked_number);
+        for button in &buttons.0 {
+            let mut current_microwave = microwave;
+            current_microwave.apply_button(*button);
+            let new_number = current_microwave.0;
+            if new_number < 10_000 && !reachable_numbers.contains(&new_number) {
+                reachable_numbers.push(new_number);
+                unchecked_numbers.push_back(new_number);
+            }
+        }
+    }
+
+    reachable_numbers.iter().sum()
+}
+
+#[derive(Copy, Clone, Eq, PartialEq, Hash, Debug)]
 struct FancyMicrowave(u64);
 
 impl FancyMicrowave {
+    #[cfg(feature = "part1")]
     fn new() -> Self {
         Self(0)
+    }
+
+    #[cfg(feature = "part2")]
+    fn with(value: u64) -> Self {
+        Self(value)
     }
 
     fn apply_button(&mut self, button: Button) {
@@ -163,5 +204,17 @@ mod tests {
 
         // Assert
         assert_eq!(output, 4268);
+    }
+
+    #[test]
+    fn test_part2() {
+        // Arrange
+        let input = "[9] [*9] [/2] [1->9] [oct] [bksp]";
+
+        // Act
+        let output = part2(input);
+
+        // Assert
+        assert_eq!(output, 35332647);
     }
 }
